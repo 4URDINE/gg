@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>교실 소음 신호등</title>
+<style>
+:root{--navy:#172b4d;--blue:#4778df;--bg:#f3f6fc;--muted:#718096;--line:#e2e8f0}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:#24334d;font-family:Arial,"Noto Sans KR",sans-serif}
+header{background:linear-gradient(120deg,#172b4d,#315b9d);color:white;padding:24px max(22px,calc((100% - 1120px)/2))}
+header .eyebrow{font-size:12px;letter-spacing:1.5px;opacity:.75;font-weight:700}
+header h1{font-size:27px;margin:8px 0 5px}
+header p{margin:0;color:#dce7fb;font-size:14px}
+main{max-width:1120px;margin:25px auto;padding:0 18px 45px}
+.grid{display:grid;grid-template-columns:1.05fr .95fr;gap:18px}
+.card{background:white;border:1px solid var(--line);border-radius:20px;padding:22px;box-shadow:0 8px 25px #20385d0b}
+.card h2{font-size:18px;margin:0 0 6px}
+.sub{font-size:12px;color:var(--muted);line-height:1.6;margin:0 0 18px}
+.status-wrap{display:flex;align-items:center;gap:22px;padding:15px 0 10px}
+.traffic{width:105px;min-width:105px;background:#202a3b;border-radius:24px;padding:12px 0;display:flex;flex-direction:column;align-items:center;gap:10px;box-shadow:inset 0 3px 8px #0005}
+.lamp{width:48px;height:48px;border-radius:50%;background:#414b5a;opacity:.35;box-shadow:inset 0 3px 8px #0005}
+.lamp.on{opacity:1;box-shadow:0 0 18px currentColor,inset 0 2px 5px #ffffff55}
+#red{background:#ff5555;color:#ff5555}#yellow{background:#ffc247;color:#ffc247}#green{background:#36c982;color:#36c982}
+.status-text{flex:1}
+.status-text .state{font-size:27px;font-weight:900;margin-bottom:5px}
+.status-text .desc{font-size:13px;color:#64748b;line-height:1.6}
+.metric{display:flex;align-items:end;gap:8px;margin:12px 0 18px}
+.metric strong{font-size:42px;letter-spacing:-1px}
+.metric span{font-size:13px;color:var(--muted);padding-bottom:7px}
+.meter{height:12px;border-radius:20px;background:linear-gradient(90deg,#36c982 0 40%,#ffc247 40% 70%,#ff5555 70%);position:relative;margin:12px 0 7px}
+.meter-marker{position:absolute;top:-5px;left:0;width:4px;height:22px;background:#172b4d;border-radius:4px;transition:left .15s}
+.scale{display:flex;justify-content:space-between;color:#8491a5;font-size:10px}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:20px}
+button{border:0;border-radius:11px;padding:12px 16px;font-weight:800;cursor:pointer;font-size:13px}
+.primary{background:#315fba;color:white}.primary:hover{background:#244d9e}
+.secondary{background:#edf2fa;color:#315078}
+button:disabled{opacity:.5;cursor:not-allowed}
+.note{background:#f5f8fd;border-radius:12px;padding:12px 14px;font-size:11px;color:#718096;line-height:1.65;margin-top:16px}
+.chart-card{margin-top:18px}
+.chart-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.legend{display:flex;gap:12px;font-size:11px;color:#718096}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
+canvas{width:100%;height:210px;display:block;margin-top:12px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+.stat{background:#f7f9fd;border-radius:12px;padding:12px}
+.stat small{display:block;color:#8290a4;font-size:10px;margin-bottom:6px}
+.stat strong{font-size:20px}
+.setting{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0;font-size:13px}
+.setting input{width:110px;padding:8px;border:1px solid var(--line);border-radius:8px;font:inherit}
+.mode-picker{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0 8px}
+.mode-btn{background:#edf2fa;color:#526783;border:1px solid transparent;padding:12px 8px}
+.mode-btn.active{background:#e8efff;color:#2855a7;border-color:#9eb8ed;box-shadow:0 0 0 2px #4778df12}
+.mode-caption{font-size:11px;color:#718096;background:#f7f9fd;padding:10px 12px;border-radius:10px;margin-bottom:14px;line-height:1.5}
+.history-list{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+.pill{background:#f0f4fa;border-radius:30px;padding:7px 10px;font-size:11px;color:#61718a}
+.extra-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:18px}
+.big-time{font-size:34px;font-weight:900;letter-spacing:-1px;margin:10px 0 3px}
+.mini-stats{display:grid;grid-template-columns:repeat(2,1fr);gap:9px;margin-top:14px}
+.alert-banner{display:none;margin-top:14px;padding:13px 15px;border-radius:12px;background:#fff0ef;color:#b42318;font-size:13px;font-weight:800;line-height:1.5;border:1px solid #ffd1cc}
+.alert-banner.show{display:block;animation:pop .35s ease}
+@keyframes pop{from{transform:translateY(5px);opacity:.4}to{transform:translateY(0);opacity:1}}
+.report{background:#f7f9fd;border-radius:14px;padding:15px;margin-top:12px;font-size:12px;line-height:1.8;color:#53647e}
+.report strong{color:#24334d}
+.report-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.achievement-list{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+.achievement{border:1px solid #e5eaf2;background:#f8faff;border-radius:13px;padding:12px 7px;text-align:center;opacity:.48;filter:grayscale(1);transition:.25s}
+.achievement.unlocked{opacity:1;filter:none;background:#fff9e8;border-color:#f4d58a;box-shadow:0 4px 12px #d7a83b18}
+.achievement .medal{font-size:25px;display:block;margin-bottom:5px}
+.achievement strong{font-size:11px;display:block}
+.achievement small{font-size:10px;color:#8190a5}
+.mascot-card{margin-bottom:18px;background:linear-gradient(110deg,#fffdf6 0%,#f4f8ff 55%,#f8f3ff 100%);border:1px solid #e8eafa}
+.mascot-intro{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.mascot-tag{font-size:10px;font-weight:900;letter-spacing:1.2px;color:#8390aa;background:#ffffffb8;border:1px solid #e6eaf4;border-radius:30px;padding:7px 10px;white-space:nowrap}
+.mascot-wrap{display:flex;align-items:center;gap:18px;min-height:116px;margin-top:7px}
+.mascot{width:112px;height:112px;flex:0 0 112px;border-radius:32px;background:radial-gradient(circle at 35% 25%,#fff 0%,#f1f6ff 65%,#e7efff 100%);display:grid;place-items:center;box-shadow:inset 0 -5px 12px #9db5df24,0 7px 18px #9db5df20;transition:transform .25s;padding:5px}
+.mascot svg{width:100%;height:100%;overflow:visible}
+.mascot.bounce{animation:mascotBounce .65s ease}
+@keyframes mascotBounce{0%,100%{transform:translateY(0) rotate(0)}35%{transform:translateY(-9px) rotate(-5deg)}70%{transform:translateY(0) rotate(5deg)}}
+.mascot-copy{flex:1}
+.mascot-copy strong{display:block;font-size:16px;margin-bottom:6px}
+.mascot-copy p{font-size:12px;line-height:1.6;color:#718096;margin:0}
+@media(max-width:760px){.extra-grid{grid-template-columns:1fr}.achievement-list{grid-template-columns:repeat(3,1fr)}}
+footer{text-align:center;color:#98a3b4;font-size:10px;margin-top:22px}
+@media(max-width:760px){.grid{grid-template-columns:1fr}header h1{font-size:23px}.status-wrap{gap:15px}.traffic{width:88px;min-width:88px}.lamp{width:40px;height:40px}.status-text .state{font-size:23px}.card{padding:18px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">CLASSROOM SOUND MONITOR</div>
+  <h1>🔊 교실 소음 신호등</h1>
+  <p>교실의 소리 크기를 실시간으로 확인하고, 조용한 학습 환경을 함께 만들어요.</p>
+</header>
+<main>
+    <section class="card mascot-card">
+      <div class="mascot-intro">
+        <div>
+          <h2>🐰 소음 반응 캐릭터</h2>
+          <p class="sub">교실 소리에 따라 토리의 표정과 행동이 실시간으로 바뀌어요.</p>
+        </div>
+        <span class="mascot-tag">SOUND BUDDY</span>
+      </div>
+      <div class="mascot-wrap">
+        <div class="mascot" id="mascot" aria-label="대기 중인 토리"></div>
+        <div class="mascot-copy">
+          <strong id="mascotTitle">토리가 기다리고 있어요!</strong>
+          <p id="mascotMessage">측정을 시작하면 교실 소리에 맞춰 반응할게요.</p>
+        </div>
+      </div>
+    </section>
+  <div class="grid">
+    <section class="card">
+      <h2>실시간 소음 측정</h2>
+      <p class="sub">마이크가 감지한 소리의 상대적인 크기를 신호등으로 보여줘요.</p>
+      <div class="status-wrap">
+        <div class="traffic" aria-label="소음 신호등">
+          <div class="lamp" id="red"></div><div class="lamp" id="yellow"></div><div class="lamp" id="green"></div>
+        </div>
+        <div class="status-text">
+          <div class="state" id="state">측정 대기</div>
+          <div class="desc" id="message">측정 시작을 누르고 마이크 사용을 허용해 주세요.</div>
+        </div>
+      </div>
+      <div class="metric"><strong id="level">--</strong><span>상대 소음 지수 / 100</span></div>
+      <div class="meter"><div class="meter-marker" id="marker"></div></div>
+      <div class="scale"><span>조용함</span><span>보통</span><span>시끄러움</span></div>
+      <div class="actions">
+        <button class="primary" id="start">측정 시작</button>
+        <button class="secondary" id="stop" disabled>측정 종료</button>
+        <button class="secondary" id="reset">기록 초기화</button>
+      </div>
+      <div class="note">🔒 소리는 브라우저 안에서 수치로만 분석돼요. 녹음 파일을 저장하거나 서버로 전송하지 않습니다. 마이크 권한이 필요하며, HTTPS 또는 localhost에서 실행해야 할 수 있어요.</div>
+    </section>
+    <section class="card">
+      <h2>측정 기준 설정</h2>
+      <p class="sub">교실 상황에 맞게 신호등이 바뀌는 기준을 조절할 수 있어요.</p>
+      <div class="mode-picker" role="group" aria-label="교실 상황 선택">
+        <button class="mode-btn active" id="classMode" type="button">📚 수업 모드</button>
+        <button class="mode-btn" id="breakMode" type="button">⚽ 쉬는 시간 모드</button>
+      </div>
+      <div class="mode-caption" id="modeCaption">수업 집중을 위해 소음 기준을 엄격하게 적용합니다.</div>
+      <div class="setting"><label for="yellowLimit">노란불 시작 기준</label><input id="yellowLimit" type="number" min="5" max="90" value="42"></div>
+      <div class="setting"><label for="redLimit">빨간불 시작 기준</label><input id="redLimit" type="number" min="10" max="100" value="68"></div>
+      <div class="note">기준은 실제 데시벨(dB)이 아닌 상대 소음 지수예요. 약 1.5초 동안 소리를 평균적으로 반영해 선생님의 짧은 말소리나 순간적인 소리에 단계가 자주 바뀌지 않도록 했어요. 기기와 마이크 거리에 따라 값은 달라질 수 있습니다.</div>
+      <h2 style="margin-top:22px">오늘의 측정 요약</h2>
+      <div class="stats">
+        <div class="stat"><small>평균 지수</small><strong id="average">--</strong></div>
+        <div class="stat"><small>가장 조용함</small><strong id="quiet">--</strong></div>
+        <div class="stat"><small>가장 시끄러움</small><strong id="loud">--</strong></div>
+      </div>
+      <div class="history-list" id="history"><span class="pill">아직 측정 기록이 없어요</span></div>
+    </section>
+  </div>
+  <section class="card chart-card">
+    <div class="chart-head">
+      <div><h2>소음 변화 그래프</h2><p class="sub" style="margin:5px 0 0">신호등과 동일한 완화된 소음 지수로 표시해 순간적인 소리 변화는 부드럽게 반영돼요.</p></div>
+      <div class="legend"><span><i class="dot" style="background:#36c982"></i>조용함</span><span><i class="dot" style="background:#ffc247"></i>보통</span><span><i class="dot" style="background:#ff5555"></i>시끄러움</span></div>
+    </div>
+    <canvas id="chart" width="1000" height="250"></canvas>
+  </section>
+  <div class="extra-grid">
+    <section class="card">
+      <h2>🎯 소음 집중 도전</h2>
+      <p class="sub">초록불이 유지되는 동안 집중 시간이 자동으로 쌓여요.</p>
+      <div class="big-time" id="greenStreak">00:00</div>
+      <div class="sub" style="margin:0">현재 초록불 연속 유지 시간</div>
+      <div class="mini-stats">
+        <div class="stat"><small>오늘 초록불 누적</small><strong id="greenTotal">00:00</strong></div>
+        <div class="stat"><small>최장 연속 기록</small><strong id="bestStreak">00:00</strong></div>
+      </div>
+      <div class="note">측정 중 초록불일 때만 시간이 누적돼요. 소음이 노란불이나 빨간불로 바뀌면 연속 기록은 다시 시작됩니다.</div>
+    </section>
+    <section class="card">
+      <h2>🏅 집중 달성 배지</h2>
+      <p class="sub">초록불을 연속으로 유지해 배지를 모아 보세요.</p>
+      <div class="achievement-list">
+        <div class="achievement" id="badge1"><span class="medal">🌱</span><strong>첫 집중</strong><small>1분 달성</small></div>
+        <div class="achievement" id="badge3"><span class="medal">⭐</span><strong>집중 고수</strong><small>3분 달성</small></div>
+        <div class="achievement" id="badge5"><span class="medal">🏆</span><strong>고요한 교실</strong><small>5분 달성</small></div>
+      </div>
+      <div class="note">배지는 현재 측정 기록에서 가장 길게 이어진 초록불 시간을 기준으로 획득해요.</div>
+    </section>
+
+    <section class="card">
+      <h2>🚦 소음 단계 알림</h2>
+      <p class="sub">빨간불이 5초 이상 계속되면 화면에 알림을 표시해요.</p>
+      <div id="alertStatus" class="pill">알림 대기 중</div>
+      <div id="alertBanner" class="alert-banner" role="status">🔔 소음이 높게 유지되고 있어요. 목소리를 조금 낮춰 주세요.</div>
+      <div class="note">알림이 너무 자주 나타나지 않도록 한 번 알림이 표시된 뒤 30초 동안은 다시 표시하지 않아요.</div>
+    </section>
+  </div>
+  <section class="card chart-card">
+    <h2>📋 측정 보고서</h2>
+    <p class="sub">측정을 종료하면 이번 측정 결과가 자동으로 정리돼요.</p>
+    <div class="report" id="report">아직 보고서가 없어요. 측정을 시작한 뒤 종료하면 결과가 여기에 표시됩니다.</div>
+    <div class="report-actions">
+      <button class="secondary" id="downloadReport" disabled>보고서 저장 (.txt)</button>
+    </div>
+  </section>
+  <footer>교실 소음 신호등 · 학생 참여형 학습 환경 도우미</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let audioContext=null, analyser=null, stream=null, raf=null, samples=[], lastSample=0, running=false;
+let currentMode="class", redSince=null, lastAlertAt=0, lastReportText="";
+let smoothedLevel=null, lastMeasureAt=0;
+let currentGreenMs=0, totalGreenMs=0, bestGreenMs=0;
+const canvas=$("chart"),ctx=canvas.getContext("2d");
+function limits(){let y=Number($("yellowLimit").value)||42,r=Number($("redLimit").value)||68;y=Math.max(5,Math.min(85,y));r=Math.max(y+5,Math.min(100,r));return {y,r}}
+function setMode(mode){
+ currentMode=mode;
+ const presets=mode==="class"?{y:42,r:68}:{y:62,r:82};
+ $("yellowLimit").value=presets.y;$("redLimit").value=presets.r;
+ $("classMode").classList.toggle("active",mode==="class");
+ $("breakMode").classList.toggle("active",mode==="break");
+ $("modeCaption").textContent=mode==="class"
+  ?"선생님의 일반적인 설명 목소리는 가급적 초록불로 유지하고, 큰 소음이 이어질 때 단계가 올라갑니다. 노란불 42부터, 빨간불 68부터 표시됩니다."
+  :"쉬는 시간의 대화를 고려해 기준을 더 완화합니다. 노란불 62부터, 빨간불 82부터 표시됩니다.";
+ updateStats();
+}
+function formatTime(ms){
+ const total=Math.floor(ms/1000),m=Math.floor(total/60),s=total%60;
+ return String(m).padStart(2,"0")+":"+String(s).padStart(2,"0");
+}
+function getGreenTimes(){
+ let total=0,streak=0,best=0;
+ for(let i=1;i<samples.length;i++){
+  const dt=Math.max(0,Math.min(1000,samples[i].t-samples[i-1].t));
+  const green=samples[i-1].v<limits().y;
+  if(green){total+=dt;streak+=dt;best=Math.max(best,streak)}else streak=0;
+ }
+ if(samples.length && samples[samples.length-1].v<limits().y){
+  const dt=Math.max(0,Math.min(1000,Date.now()-samples[samples.length-1].t));
+  streak+=dt;total+=dt;best=Math.max(best,streak);
+ }else streak=0;
+ return {total,streak,best};
+}
+function updateFocus(){
+ const times=getGreenTimes();
+ totalGreenMs=times.total;currentGreenMs=times.streak;bestGreenMs=times.best;
+ $("greenStreak").textContent=formatTime(currentGreenMs);
+ $("greenTotal").textContent=formatTime(totalGreenMs);
+ $("bestStreak").textContent=formatTime(bestGreenMs);
+ $("badge1").classList.toggle("unlocked",bestGreenMs>=60000);
+ $("badge3").classList.toggle("unlocked",bestGreenMs>=180000);
+ $("badge5").classList.toggle("unlocked",bestGreenMs>=300000);
+}
+function draw(){
+ const w=canvas.width,h=canvas.height;ctx.clearRect(0,0,w,h);
+ const pad={l:42,r:16,t:15,b:28},cw=w-pad.l-pad.r,ch=h-pad.t-pad.b;
+ ctx.font="12px Arial";ctx.fillStyle="#8794a8";ctx.strokeStyle="#e9eef5";ctx.lineWidth=1;
+ for(let v=0;v<=100;v+=25){let y=pad.t+ch-(v/100)*ch;ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(w-pad.r,y);ctx.stroke();ctx.fillText(v,pad.l-30,y+4)}
+ const visible=samples.slice(-120);
+ if(visible.length<2){ctx.fillStyle="#9aa6b7";ctx.textAlign="center";ctx.fillText("측정을 시작하면 그래프가 표시됩니다",w/2,h/2);ctx.textAlign="left";return}
+ const {y,r}=limits();
+ visible.forEach((s,i)=>{if(i===0)return;let x1=pad.l+(i-1)/(Math.max(59,visible.length-1))*cw,x2=pad.l+i/(Math.max(59,visible.length-1))*cw;let y1=pad.t+ch-(visible[i-1].v/100)*ch,y2=pad.t+ch-(s.v/100)*ch;const segmentValue=(visible[i-1].v+s.v)/2;ctx.strokeStyle=segmentValue>=r?"#ff5555":segmentValue>=y?"#e5a928":"#36b77b";ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()});
+}
+function updateStats(){
+ if(!samples.length){$("average").textContent=$("quiet").textContent=$("loud").textContent="--";$("history").innerHTML='<span class="pill">아직 측정 기록이 없어요</span>';updateFocus();draw();return}
+ let vals=samples.map(s=>s.v),avg=Math.round(vals.reduce((a,b)=>a+b,0)/vals.length);
+ $("average").textContent=avg;$("quiet").textContent=Math.min(...vals);$("loud").textContent=Math.max(...vals);
+ let counts={green:0,yellow:0,red:0};let {y,r}=limits();vals.forEach(v=>counts[v>=r?"red":v>=y?"yellow":"green"]++);
+ $("history").innerHTML=`<span class="pill">🟢 조용함 ${counts.green}회</span><span class="pill">🟡 보통 ${counts.yellow}회</span><span class="pill">🔴 시끄러움 ${counts.red}회</span>`;
+ updateFocus();draw();
+}
+function mascotDrawing(state){
+ const eyes = state==="idle"
+  ? '<path d="M35 51 Q40 46 45 51 M68 51 Q73 46 78 51" fill="none" stroke="#39445d" stroke-width="3.8" stroke-linecap="round"/>'
+  : state==="red"
+  ? '<ellipse cx="41" cy="50" rx="4.5" ry="6" fill="#39445d"/><ellipse cx="72" cy="50" rx="4.5" ry="6" fill="#39445d"/>'
+  : '<ellipse cx="41" cy="50" rx="4.5" ry="6" fill="#39445d"/><ellipse cx="72" cy="50" rx="4.5" ry="6" fill="#39445d"/><circle cx="42.5" cy="48" r="1.5" fill="#fff"/><circle cx="73.5" cy="48" r="1.5" fill="#fff"/>';
+ const mouth = state==="green"
+  ? '<path d="M49 65 Q56 75 64 65" fill="none" stroke="#39445d" stroke-width="3" stroke-linecap="round"/>'
+  : state==="red"
+  ? '<ellipse cx="56" cy="68" rx="5" ry="7" fill="#39445d"/>'
+  : state==="idle"
+  ? '<path d="M51 67 Q56 63 61 67" fill="none" stroke="#39445d" stroke-width="2.8" stroke-linecap="round"/>'
+  : '<path d="M51 67 Q56 71 61 67" fill="none" stroke="#39445d" stroke-width="2.8" stroke-linecap="round"/>';
+ const prop = state==="green"
+  ? '<g transform="translate(69 77) rotate(-10)"><rect x="0" y="0" width="27" height="19" rx="3" fill="#ffcf72" stroke="#d89d3f" stroke-width="1.5"/><path d="M13.5 2 V17" stroke="#fff4d9" stroke-width="1.5"/><path d="M4 6 H10 M17 6 H23" stroke="#d89d3f" stroke-width="1.2"/></g>'
+  : state==="red"
+  ? '<path d="M19 38 L10 30 M93 38 L102 30" stroke="#f0a1a7" stroke-width="4" stroke-linecap="round"/>'
+  : state==="idle"
+  ? '<text x="56" y="18" text-anchor="middle" font-size="14">z</text>'
+  : '<path d="M91 22 L96 12 M96 22 L106 22" stroke="#f2b84b" stroke-width="3" stroke-linecap="round"/>';
+ return `<svg viewBox="0 0 112 112" role="img" aria-label="토리 캐릭터">
+  <ellipse cx="56" cy="98" rx="29" ry="6" fill="#cbd8ec" opacity=".45"/>
+  <path d="M34 33 Q18 3 31 7 Q46 9 49 34" fill="#fff" stroke="#d9e2f2" stroke-width="2.5"/>
+  <path d="M78 33 Q94 3 81 7 Q66 9 63 34" fill="#fff" stroke="#d9e2f2" stroke-width="2.5"/>
+  <path d="M31 54 Q26 29 56 27 Q86 29 81 54 L78 82 Q73 94 56 94 Q39 94 34 82 Z" fill="#fff" stroke="#d9e2f2" stroke-width="2.5"/>
+  <path d="M35 37 Q43 29 56 29 Q69 29 77 37" fill="none" stroke="#edf2fa" stroke-width="3"/>
+  ${eyes}
+  <ellipse cx="31" cy="62" rx="6" ry="3.5" fill="#ffb9c3" opacity=".8"/><ellipse cx="81" cy="62" rx="6" ry="3.5" fill="#ffb9c3" opacity=".8"/>
+  ${mouth}
+  <path d="M43 91 Q39 99 33 97 M69 91 Q73 99 79 97" fill="none" stroke="#d9e2f2" stroke-width="3" stroke-linecap="round"/>
+  ${prop}
+  <path d="M56 24 Q52 18 56 15 Q60 18 56 24" fill="#ffcf72"/>
+ </svg>`;
+}
+function setMascot(face,title,message){
+ const state=face==="📖"?"green":face==="👀"?"yellow":face==="🙉"?"red":"idle";
+ $("mascot").innerHTML=mascotDrawing(state);
+ $("mascotTitle").textContent=title;
+ $("mascotMessage").textContent=message;
+ $("mascot").classList.remove("bounce");
+ void $("mascot").offsetWidth;
+ $("mascot").classList.add("bounce");
+}
+function showLevel(v){
+ let {y,r}=limits(),state,msg,active;
+ if(v>=r){state="시끄러움";msg="목소리를 조금 낮추고 주변 친구들의 집중을 배려해 주세요.";active="red"}
+ else if(v>=y){state="보통";msg="대화 소리가 커지고 있어요. 조금만 더 조용히 해볼까요?";active="yellow"}
+ else{state="조용함";msg="좋아요! 차분한 학습 분위기를 유지하고 있어요.";active="green"}
+ $("state").textContent=state;$("message").textContent=msg;
+ if(active==="green")setMascot("📖","차분하게 집중 중!","아주 좋아요. 지금처럼 조용한 분위기를 이어가 봐요.");
+ else if(active==="yellow")setMascot("👀","조금 시끌시끌해요","목소리를 살짝 낮추면 다시 초록불이 될 수 있어요.");
+ else setMascot("🙉","소리가 너무 커요!","잠깐 목소리를 낮추고 서로의 집중을 배려해 주세요.");
+ ["red","yellow","green"].forEach(id=>$ (id).classList.toggle("on",id===active));
+ $("level").textContent=Math.round(v);$("marker").style.left=Math.min(99,v)+"%";
+}
+function measure(){
+  if(!running||!analyser)return;
+  const data=new Uint8Array(analyser.fftSize);
+  analyser.getByteTimeDomainData(data);
+  let sum=0;
+  for(let i=0;i<data.length;i++){let n=(data[i]-128)/128;sum+=n*n}
+  const rms=Math.sqrt(sum/data.length);
+
+  // 일반적인 말소리에 과민하게 반응하지 않도록 지수 변환의 민감도를 낮춤.
+  // 실제 dB가 아닌 기기별 상대 소음 지수.
+  const db=20*Math.log10(rms+0.00001);
+  const rawValue=Math.max(0,Math.min(100,Math.round((db+50)*1.8)));
+
+  const now=Date.now();
+  if(smoothedLevel===null){
+    smoothedLevel=rawValue;
+  }else{
+    // 약 1.5초 정도의 완만한 반응: 순간적인 말소리·의자 소리 등에 덜 흔들림.
+    const dt=Math.max(16,Math.min(250,now-(lastMeasureAt||now)));
+    const alpha=1-Math.exp(-dt/1500);
+    smoothedLevel += (rawValue-smoothedLevel)*alpha;
+  }
+  lastMeasureAt=now;
+  const value=Math.round(smoothedLevel);
+
+  // 신호등, 숫자, 막대 표시, 그래프가 모두 같은 필터링된 값 사용.
+  showLevel(value);
+
+  const {r}=limits();
+  if(value>=r){
+    if(redSince===null)redSince=now;
+    if(now-redSince>=5000 && now-lastAlertAt>=30000){
+      $("alertBanner").classList.add("show");
+      $("alertStatus").textContent="빨간불 지속 알림 표시됨";
+      lastAlertAt=now;
+    }
+  }else{
+    redSince=null;
+    $("alertBanner").classList.remove("show");
+    $("alertStatus").textContent="알림 대기 중";
+  }
+
+  if(now-lastSample>500){
+    samples.push({t:now,v:value});
+    lastSample=now;
+    updateStats();
+  }
+  raf=requestAnimationFrame(measure);
+}
+async function start(){
+ try{
+  stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+  audioContext=new (window.AudioContext||window.webkitAudioContext)();
+  analyser=audioContext.createAnalyser();analyser.fftSize=2048;
+  const source=audioContext.createMediaStreamSource(stream);source.connect(analyser);
+  smoothedLevel=null;lastMeasureAt=0;redSince=null;
+   running=true;$("start").disabled=true;$("stop").disabled=false;
+  $("message").textContent="주변 소리를 측정하고 있어요.";measure();
+ }catch(e){alert("마이크를 사용할 수 없어요. 브라우저의 마이크 권한을 허용하고 HTTPS 또는 localhost에서 다시 열어 주세요.\n\n오류: "+e.message)}
+}
+function makeReport(){
+ if(!samples.length)return "";
+ const vals=samples.map(s=>s.v),avg=Math.round(vals.reduce((a,b)=>a+b,0)/vals.length);
+ const {y,r}=limits();
+ let green=0,yellow=0,red=0;
+ vals.forEach(v=>{if(v>=r)red++;else if(v>=y)yellow++;else green++});
+ const times=getGreenTimes(),start=new Date(samples[0].t),end=new Date(samples[samples.length-1].t);
+ const duration=Math.max(1,Math.round((end-start)/1000));
+ const greenPct=Math.round(green/vals.length*100);
+ const lines=[
+  "교실 소음 신호등 - 측정 보고서",
+  "측정 시작: "+start.toLocaleString("ko-KR"),
+  "측정 종료: "+end.toLocaleString("ko-KR"),
+  "측정 시간: "+formatTime(duration*1000),
+  "평균 소음 지수: "+avg+"/100",
+  "가장 조용한 지수: "+Math.min(...vals),
+  "가장 높은 지수: "+Math.max(...vals),
+  "초록불 비율(측정 횟수 기준): "+greenPct+"%",
+  "초록불 누적 시간(추정): "+formatTime(times.total),
+  "최장 연속 초록불(추정): "+formatTime(times.best),
+  "초록불 측정 횟수: "+green,
+  "노란불 측정 횟수: "+yellow,
+  "빨간불 측정 횟수: "+red,
+  "",
+  "※ 실제 데시벨(dB)이 아닌 기기별 상대 소음 지수입니다."
+ ];
+ return lines.join("\n");
+}
+function renderReport(){
+ lastReportText=makeReport();
+ if(!lastReportText){$("report").textContent="아직 보고서가 없어요. 측정을 시작한 뒤 종료하면 결과가 여기에 표시됩니다."; $("downloadReport").disabled=true;return}
+ $("report").innerHTML=lastReportText.split("\n").map(line=>line?`<div>${line.replaceAll("&","&amp;").replaceAll("<","&lt;")}</div>`:"<div>&nbsp;</div>").join("");
+ $("downloadReport").disabled=false;
+}
+function stop(){
+ const wasRunning=running;
+ running=false;if(raf)cancelAnimationFrame(raf);
+ if(wasRunning){updateStats();renderReport()}
+ redSince=null;$("alertBanner").classList.remove("show");$("alertStatus").textContent="알림 대기 중";
+ if(stream)stream.getTracks().forEach(t=>t.stop());
+ if(audioContext)audioContext.close();
+ stream=null;audioContext=null;analyser=null;
+ $("start").disabled=false;$("stop").disabled=true;
+ $("state").textContent="측정 종료";$("message").textContent="측정이 끝났어요. 기록과 그래프를 확인할 수 있습니다.";
+ setMascot("idle","토리가 잠시 쉬고 있어요","다시 측정을 시작하면 교실 소리에 반응할게요.");
+ ["red","yellow","green"].forEach(id=>$(id).classList.remove("on"));
+}
+$("start").onclick=start;$("stop").onclick=stop;
+$("reset").onclick=()=>{stop();samples=[];lastSample=0;smoothedLevel=null;lastMeasureAt=0;lastReportText="";$("report").textContent="아직 보고서가 없어요. 측정을 시작한 뒤 종료하면 결과가 여기에 표시됩니다.";$("downloadReport").disabled=true;$("state").textContent="측정 대기";$("message").textContent="기록을 초기화했어요. 다시 측정할 수 있습니다.";$("level").textContent="--";$("marker").style.left="0%";updateStats()};
+$("downloadReport").onclick=()=>{
+ if(!lastReportText)return;
+ const blob=new Blob([lastReportText],{type:"text/plain;charset=utf-8"});
+ const url=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=url;a.download="교실_소음_측정_보고서.txt";a.click();URL.revokeObjectURL(url);
+};
+$("classMode").onclick=()=>setMode("class");
+$("breakMode").onclick=()=>setMode("break");
+["yellowLimit","redLimit"].forEach(id=>$(id).addEventListener("change",()=>{
+ let {y,r}=limits();$("yellowLimit").value=y;$("redLimit").value=r;
+ currentMode="custom";$("classMode").classList.remove("active");$("breakMode").classList.remove("active");
+ $("modeCaption").textContent="직접 설정 모드입니다. 원하는 소음 기준을 입력해 사용할 수 있습니다.";
+ updateStats();
+}));
+window.addEventListener("resize",draw);setMascot("idle","토리가 기다리고 있어요!","측정을 시작하면 교실 소리에 맞춰 반응할게요.");setMode("class");updateStats();
+</script>
+</body>
+</html>
